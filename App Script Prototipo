@@ -1,0 +1,106 @@
+// ID de tu hoja de cálculo
+var sheetId = "1vzpc_YtD1XrcbGsrYH8UWCWXSyeJIOGa2ILnOJPl1-g";
+var sheetName = "Hoja 1";
+
+function doGet(e) {
+  try {
+    Logger.log("📩 Datos recibidos: " + JSON.stringify(e));
+    
+    // Extraer parámetros
+    var date = e.parameters.Date[0];
+    var balance = e.parameters.Balance[0];
+    var profit = e.parameters.Profit[0];
+    var deposits = e.parameters.Deposits ? e.parameters.Deposits[0] : "0";
+    var withdrawals = e.parameters.Withdrawals ? e.parameters.Withdrawals[0] : "0";
+    
+    Logger.log("📊 Datos a escribir: " + [date, balance, profit, deposits, withdrawals].join(", "));
+    
+    // Acceder a la hoja
+    var sheet = SpreadsheetApp.openById(sheetId).getSheetByName(sheetName);
+    
+    // ENCONTRAR LA ÚLTIMA FILA CON DATOS en la columna A (Fecha)
+    var lastRow = findLastRow(sheet);
+    
+    // ESCRIBIR EN LA SIGUIENTE FILA DISPONIBLE, CADA DATO EN SU COLUMNA
+    writeDataToColumns(sheet, lastRow + 1, date, balance, profit, deposits, withdrawals);
+    
+    Logger.log("✅ Datos escritos en fila: " + (lastRow + 1));
+    
+    return ContentService.createTextOutput("Datos agregados en fila " + (lastRow + 1) + ": " + balance);
+    
+  } catch (error) {
+    Logger.log("❌ Error: " + error.toString());
+    return ContentService.createTextOutput("Error: " + error.toString());
+  }
+}
+
+function doPost(e) {
+  return doGet(e);
+}
+
+// Función para encontrar la última fila con datos en la columna A
+function findLastRow(sheet) {
+  var range = sheet.getRange("A:A"); // Columna A (Fecha)
+  var values = range.getValues();
+  
+  // Buscar la última fila con datos
+  for (var i = values.length - 1; i >= 0; i--) {
+    if (values[i][0] !== "") {
+      return i + 1; // +1 porque los arrays empiezan en 0 pero las filas en 1
+    }
+  }
+  return 1; // Si no hay datos, empezar en fila 2 (fila 1 son los headers)
+}
+
+// Función para escribir datos en columnas específicas
+function writeDataToColumns(sheet, row, date, balance, profit, deposits, withdrawals) {
+  // Escribir cada dato en su columna correspondiente
+  // A: Fecha, B: Balance, C: Profit/Loss, D: Depositos, E: Retiros
+  
+  sheet.getRange("A" + row).setValue(date);        // Columna A: Fecha
+  sheet.getRange("B" + row).setValue(balance);     // Columna B: Balance
+  sheet.getRange("C" + row).setValue(profit);      // Columna C: Profit/Loss
+  sheet.getRange("D" + row).setValue(deposits);    // Columna D: Depositos
+  sheet.getRange("E" + row).setValue(withdrawals); // Columna E: Retiros
+  
+  // Formatear números si es necesario
+  formatNumbers(sheet, row);
+}
+
+// Función para formatear números
+function formatNumbers(sheet, row) {
+  // Formato para columnas numéricas (B, C, D, E)
+  var numberColumns = ["B", "C", "D", "E"];
+  
+  numberColumns.forEach(function(column) {
+    var range = sheet.getRange(column + row);
+    range.setNumberFormat("$#,##0.00"); // Formato de moneda
+  });
+}
+
+// Función de prueba
+function testWriteData() {
+  // Simular datos de MT5
+  var testData = {
+    parameters: {
+      Date: ["2025-09-05"],
+      Balance: ["9247.90"],
+      Profit: ["150.50"],
+      Deposits: ["0"],
+      Withdrawals: ["0"]
+    }
+  };
+  
+  var result = doGet(testData);
+  Logger.log("Resultado prueba: " + result.getContent());
+}
+
+// Función para verificar la estructura de la hoja
+function checkSheetStructure() {
+  var sheet = SpreadsheetApp.openById(sheetId).getSheetByName(sheetName);
+  var lastRow = findLastRow(sheet);
+  
+  Logger.log("📋 Estructura de la hoja:");
+  Logger.log("Última fila con datos: " + lastRow);
+  Logger.log("Headers: " + sheet.getRange("A1:E1").getValues()[0].join(", "));
+}
